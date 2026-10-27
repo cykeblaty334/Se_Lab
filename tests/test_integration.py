@@ -16,6 +16,7 @@
 
 import argparse
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -307,7 +308,7 @@ def test_tc_int_008_quiz_log_feeds_review_list(seeded_db):
         duration_seconds=1200,
         is_wrong=True,
     )
-    text = ReviewService(seeded_db).format_list()
+    text = ReviewService(seeded_db).format_list(today=date(2026, 9, 20))
     assert "闪卡抽测薄弱点" in text
     assert "工程问题" in text
 
@@ -331,7 +332,7 @@ def test_tc_int_009_wrong_flag_flows_into_review_and_report(cli_isolated):
         )
 
     assert db.count_wrong_records() == 3
-    items = ReviewService(db).review_items(days=30, top_n=3)
+    items = ReviewService(db).review_items(days=30, top_n=3, today=date(2026, 9, 15))
     assert items[0].topic_name == "行程问题"
     assert items[0].wrong_records == 3
     assert "错题 3 条" in items[0].reason
