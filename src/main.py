@@ -9,6 +9,7 @@
 命令清单：
     init     初始化数据库（建表 + 写入模块/考点/知识库字典）
     record   录入一条练习记录（--wrong 可标记为错题）
+    import   从 Excel 训练统计表批量导入练习记录
     list     查看最近练习记录
     report   生成文本诊断报告
     chart    生成雷达图 / 趋势图 / 得分排名图
@@ -459,6 +460,41 @@ def cmd_restore(args) -> int:
     return 0
 
 
+def cmd_import(args) -> int:
+    """从 Excel 训练统计表批量导入练习记录。"""
+    try:
+        from .importer import ImportSheetError, import_from_xlsx
+    except ImportError:
+        _print("缺少依赖 openpyxl，请先执行：pip install openpyxl")
+        return 1
+
+    path = Path(args.file)
+    if not path.exists():
+        _print(f"文件不存在：{path}")
+        return 1
+
+    db = Database()
+    db.seed()
+    try:
+        result = import_from_xlsx(path, db, note=args.note)
+    except ImportSheetError as exc:
+        db.close()
+        _print(f"导入失败：{exc}")
+        return 1
+    db.close()
+
+    _print(
+        f"导入完成：{result.records} 条记录，{result.total_questions} 题，"
+        f"答对 {result.correct_questions} 题"
+    )
+    for module_name, count in result.module_counts.items():
+        _print(f"  {module_name}: {count} 个考点")
+    if result.skipped:
+        _print(f"跳过 {result.skipped} 个考点（不在五大模块内）")
+    _print("数据已按模块分散到最近 5 天，可用 report / chart 查看。")
+    return 0
+
+
 def cmd_demo(args) -> int:
     """写入一批演示数据（按日期分散，便于生成趋势图）。"""
     db = Database()
@@ -729,6 +765,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--wrong", action="store_true", help="标记为错题/难题，进入复盘清单"
     )
 
+    import_parser = subparsers.add_parser(
+        "import", help="从 Excel 训练统计表批量导入记录"
+    )
+    import_parser.add_argument("--file", required=True, help="xlsx 文件路径")
+    import_parser.add_argument("--note", default="Excel 导入", help="写入记录的备注标记")
+
     list_parser = subparsers.add_parser("list", help="查看最近记录")
     list_parser.add_argument("--limit", type=int, default=15)
     list_parser.add_argument(
@@ -835,6 +877,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     handlers = {
         "init": cmd_init,
         "record": cmd_record,
+        "import": cmd_import,
         "list": cmd_list,
         "report": cmd_report,
         "chart": cmd_chart,

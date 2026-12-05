@@ -24,6 +24,9 @@ from . import config
 from .database import Database
 from .models import PracticeRecord, ReviewItem
 
+#: 过于宽泛的考点名（如「综合」「全部」），检索知识库时容易误命中无关卡片
+GENERIC_TOPIC_NAMES = frozenset({"综合", "全部", "其他", "综合训练", "杂题", "未分类"})
+
 
 def priority_score(
     wrong_records: int, accuracy: float, seconds_per_question: float
@@ -131,10 +134,15 @@ class ReviewService:
         return self._candidates(days, today)[1][: max(1, top_n)]
 
     def references_for(self, topic_name: str, limit: int = 2) -> List[str]:
-        """检索与该考点相关的知识库条目（用于复盘时随时查阅公式/模板）。"""
-        if not topic_name:
+        """检索与该考点相关的知识库条目（用于复盘时随时查阅公式/模板）。
+
+        过于宽泛的考点名（如「综合」）不做关联：这类名字会命中知识库里
+        所有含该词的卡片（例如「申论综合分析」），反而误导复习。
+        """
+        cleaned = (topic_name or "").strip()
+        if not cleaned or cleaned in GENERIC_TOPIC_NAMES:
             return []
-        hits = self.db.search_knowledge(topic_name, limit=limit)
+        hits = self.db.search_knowledge(cleaned, limit=limit)
         return [f"【{item.category}】{item.keyword}：{item.content}" for item in hits]
 
     # ---------------------------------------------------------- 错题标记

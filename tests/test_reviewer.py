@@ -268,3 +268,17 @@ def test_as_dicts_returns_export_ready_rows(review_db):
         "wrong_records",
     }
     assert rows[0]["topic_name"] == "行程问题"
+
+
+def test_references_for_skips_generic_topic(review_db):
+    """「综合」这类泛化考点名不关联知识卡片，避免误命中申论模板。"""
+    service = ReviewService(review_db)
+    assert service.references_for("综合") == []
+    assert service.references_for("全部") == []
+
+
+def test_references_for_matches_concrete_topic(review_db):
+    """具体考点仍能正常关联知识库条目。"""
+    hits = ReviewService(review_db).references_for("行程问题")
+    assert hits
+    assert any("行程" in item for item in hits)

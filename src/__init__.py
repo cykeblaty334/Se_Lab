@@ -13,6 +13,7 @@ CEATS (Civil Service Exam Analysis & Tracking System) 采用
     quiz        业务层：闪卡抽测与自动判分
     reviewer    业务层：错题备忘与优先复盘清单
     exporter    业务层：报告导出与数据库备份
+    importer    业务层：Excel 训练统计表批量导入
     scraper     业务层：招考公告抓取
     knowledge   业务层：专家规则知识库
     visualizer  展示层：Matplotlib 可视化
@@ -30,6 +31,7 @@ __all__ = [
     "quiz",
     "reviewer",
     "exporter",
+    "importer",
     "scraper",
     "knowledge",
     "visualizer",

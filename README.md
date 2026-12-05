@@ -1,5 +1,7 @@
 # CEATS · 公考量化分析系统
 
+[![CI](https://github.com/cykeblaty334/Se_Lab/actions/workflows/ci.yml/badge.svg)](https://github.com/cykeblaty334/Se_Lab/actions/workflows/ci.yml)
+
 > **Civil Service Exam Analysis & Tracking System**
 > 面向公务员考试（行测）备考场景的本地量化分析工具 —— 把「感觉复习得不够」变成
 > 「哪个模块、哪个考点、差多少」的可量化结论。
@@ -65,14 +67,15 @@ Se_Lab/
 │   ├── quiz.py           业务层：闪卡抽题、答案归一化与加权覆盖率判分
 │   ├── reviewer.py       业务层：错题备忘、复盘优先级排序与知识卡推荐
 │   ├── exporter.py       业务层：Markdown / CSV 报告导出、数据库备份与还原
+│   ├── importer.py       业务层：Excel 训练统计表批量导入
 │   ├── scraper.py        业务层：公告抓取（重试 / 隔离 / 降级导航）
 │   ├── knowledge.py      业务层：知识库检索与分类浏览
 │   ├── visualizer.py     展示层：雷达图 / 折线图 / 排名图
 │   ├── webapp.py         展示层：本地 Web 界面（Flask 路由 + 10 个功能页）
 │   ├── templates/        Web 页面模板（base + 10 个功能页）
 │   ├── static/style.css  Web 样式表
-│   └── main.py           展示层：CLI 入口（18 个子命令 + 交互菜单）
-├── tests/                14 个测试文件，363 个用例
+│   └── main.py           展示层：CLI 入口（19 个子命令 + 交互菜单）
+├── tests/                15 个测试文件，389 个用例
 ├── docs/                 设计图、图表、界面截图与文档
 │   ├── diagrams/         用例图×2、系统结构图、模块依赖图、类图、时序图×2、ER 图、流程图
 │   ├── charts/           雷达图、趋势图、得分排名图
@@ -176,6 +179,7 @@ python -m src.main web --port 8080
 | --- | --- | --- |
 | `init` | 初始化数据库与字典数据（幂等，不会清空历史记录） | — |
 | `record` | 录入一条练习记录 | `--module --total --correct --duration [--topic --date --note --wrong]` |
+| `import` | 从 Excel 训练统计表批量导入历史练习记录 | `--file` / `--note` |
 | `list` | 查看最近练习记录 | `--limit` / `--wrong` |
 | `report` | 输出文本弱项诊断报告 | `--days` / `--start` / `--end` |
 | `chart` | 生成三张分析图表（交互菜单中选 4 会自动弹窗） | `--days` / `--show` |
@@ -259,13 +263,46 @@ python -m pytest tests -q --cov=src --cov-report=term-missing
 python -m flake8 src tests      # 静态检查：PEP 8 + 行宽 100，当前零告警
 ```
 
-当前状态：**371 个用例全部通过，语句覆盖率 92%**
-（planner / quiz / exporter / knowledge / config 100%，recorder / reviewer 99%，
-analyzer / models / visualizer / scraper 97%，database 96%，webapp 95%，main 75%）
+当前状态：**389 个用例全部通过，语句覆盖率 92%**
+（config / knowledge / planner / quiz / exporter 100%，recorder / reviewer 99%，
+analyzer / models / visualizer / scraper 97%，database / importer 96%，webapp 95%，main 76%）
 
 测试不依赖真实网络与真实数据库：数据库使用临时文件或内存库，
 网络请求通过可注入的 `Session` 桩对象替换。
 
+
+### 7.1 性能基准
+
+| 场景 | 数据规模 | 实测耗时（含进程启动） |
+| --- | --- | --- |
+| `report` 全量诊断 | 196 条记录 / 2885 题 | 约 1.35 秒 |
+| `chart` 生成三张图 | 同上 | 约 2.43 秒 |
+| 聚合查询（模块 / 考点） | 同上 | 0.01 秒量级 |
+
+耗时里 Python 解释器启动与 Matplotlib 字体加载占主要部分；数据库聚合本身在
+0.01 秒量级，远低于 NFR-PERF-01 要求的 0.5 秒。
+
+### 7.2 两套数据源
+
+默认读取 `data/ceats.db`。演示或测试时可整体重定向，互不影响：
+
+```bash
+python -m src.main report                                  # 默认库
+CEATS_DATA_DIR=/path/to/real python -m src.main report      # 指定目录
+```
+
+Windows PowerShell：
+
+```powershell
+$env:CEATS_DATA_DIR = "D:\path\to\real_data"
+python -m src.main report
+```
+
+Excel 汇总表可用 `import` 批量写入（支持"模块 / 总题数 / 错题数"三行块结构）：
+
+```bash
+python -m src.main import --file 训练题统计表.xlsx
+```
 
 ## 8. 数据安全说明
 
@@ -279,7 +316,7 @@ analyzer / models / visualizer / scraper 97%，database 96%，webapp 95%，main 
 ## 9. 技术栈
 
 Python 3.12 · SQLite 3 · requests · BeautifulSoup4 + lxml · Matplotlib · Flask（本地 Web 界面）
-· pytest / pytest-cov · Git / GitHub
+· openpyxl（Excel 导入）· pytest / pytest-cov · Git / GitHub · GitHub Actions（CI）
 
 ## 10. 开发约定
 
