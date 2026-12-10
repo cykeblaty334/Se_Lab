@@ -16,7 +16,9 @@
 """
 
 import argparse
+import re
 import sys
+import tempfile
 import webbrowser
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -49,6 +51,8 @@ from .planner import PlanError, PlanService
 from .quiz import QuizQuestion, QuizService
 from .recorder import RecordError, RecordService, build_feedback
 from .reviewer import ReviewService
+from .importer import ImportSheetError, import_from_xlsx
+from .scraper import scrape_and_store
 from .visualizer import plot_all
 
 #: 页面导航配置：(路由名, 菜单文字, 说明)
@@ -62,7 +66,7 @@ NAV_ITEMS = (
     ("review", "今日复盘", "优先复习清单与知识卡片"),
     ("quiz", "闪卡抽测", "手打作答并自动判分"),
     ("knowledge", "知识库", "公式 / 技巧 / 申论模板检索"),
-    ("data", "数据管理", "导出报告与备份还原"),
+    ("data", "数据管理", "导出、备份、公告抓取与 Excel 导入"),
 )
 
 #: 图表文件名（与 visualizer 的输出保持一致）
@@ -373,6 +377,8 @@ def create_app() -> Flask:
                 "wrong": db.count_wrong_records(),
                 "knowledge": len(db.list_knowledge()),
             }
+            announcements = db.list_announcements(limit=6)
+            announcement_total = db.count_announcements(exclude_keyword="导航")
         export_dir = Path(config.EXPORT_DIR)
         exports = sorted(export_dir.glob("*"), reverse=True)[:6] if export_dir.exists() else []
         return render_template(
@@ -381,7 +387,55 @@ def create_app() -> Flask:
             backups=list_backups()[:6],
             exports=exports,
             db_path=config.DB_PATH,
+            announcements=announcements,
+            announcement_total=announcement_total,
         )
+
+    @app.post("/data/scrape")
+    def data_scrape():
+        raw = (request.form.get("keywords") or "").strip()
+        keywords = [word for word in re.split(r"[,，、\s]+", raw) if word] or None
+        with Database() as db:
+            result = scrape_and_store(db, keywords=keywords)
+        flash(result.summary().splitlines()[0], "ok")
+        if result.used_fallback:
+            flash("部分站点访问失败，已降级为官方入口链接导航，可手动点开确认。", "error")
+        return redirect(url_for("data"))
+
+    @app.post("/data/import")
+    def data_import():
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            flash("导入失败：请选择要上传的训练统计表（.xlsx）。", "error")
+            return redirect(url_for("data"))
+        if not upload.filename.lower().endswith(".xlsx"):
+            flash("导入失败：只支持 .xlsx 格式的训练统计表。", "error")
+            return redirect(url_for("data"))
+
+        note = (request.form.get("note") or "").strip() or "Web 导入"
+        with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as handle:
+            temp_path = Path(handle.name)
+        upload.save(str(temp_path))
+        try:
+            with Database() as db:
+                result = import_from_xlsx(temp_path, db, note=note)
+        except (ImportSheetError, OSError) as exc:
+            flash(f"导入失败：{exc}", "error")
+        else:
+            message = (
+                f"导入完成：{result.records} 条记录，{result.total_questions} 题，"
+                f"答对 {result.correct_questions} 题"
+            )
+            if result.skipped:
+                message += f"；跳过 {result.skipped} 个考点（不在五大模块内）"
+            flash(message, "ok")
+        finally:
+            try:
+                temp_path.unlink()
+            except OSError:
+                # Windows 下 xlsx 句柄可能延迟释放，残留文件交给系统临时目录清理
+                pass
+        return redirect(url_for("data"))
 
     @app.post("/data/export")
     def data_export():

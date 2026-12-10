@@ -144,6 +144,11 @@ input[type=text], input[type=date], input[type=number], select, textarea {
   font-size: 13.5px; font-family: inherit; background: #fff; color: var(--ink);
 }
 
+input[type=file] {
+  padding: 7px 10px; border: 1px dashed #c3ccdb; border-radius: 8px;
+  font-size: 13px; font-family: inherit; background: #f8fafc; color: var(--ink);
+}
+
 input:focus, select:focus, textarea:focus { outline: 2px solid #c7d8fd; border-color: var(--brand); }
 
 .checkbox { display: flex; align-items: center; gap: 6px; font-size: 13px; }

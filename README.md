@@ -32,7 +32,7 @@
 | 错题备忘 | 录入成绩可打 `is_wrong` 标记，支持事后补打/取消；自动生成「今日优先复盘清单」（错题多 + 正确率低 + 耗时长的考点优先） |
 | 报告与备份 | 一键导出 Markdown / CSV 诊断报告；一键备份数据库为带时间戳的快照，支持安全还原 |
 | 数据管理 | 一键初始化建表与字典、演示数据写入、备考目标设置、录错的记录可删除与纠错 |
-| 本地 Web 界面 | 浏览器图形界面（仪表盘 / 录入 / 记录 / 诊断 / 图表 / 计划 / 复盘 / 抽测 / 知识库 / 数据管理），只监听 127.0.0.1 |
+| 本地 Web 界面 | 浏览器图形界面（仪表盘 / 录入 / 记录 / 诊断 / 图表 / 计划 / 复盘 / 抽测 / 知识库 / 数据管理），只监听 127.0.0.1；数据管理页可一键抓取公告、上传 Excel 训练统计表导入 |
 
 ### 功能特性
 
@@ -75,7 +75,7 @@ Se_Lab/
 │   ├── templates/        Web 页面模板（base + 10 个功能页）
 │   ├── static/style.css  Web 样式表
 │   └── main.py           展示层：CLI 入口（19 个子命令 + 交互菜单）
-├── tests/                15 个测试文件，389 个用例
+├── tests/                15 个测试文件，395 个用例
 ├── docs/                 设计图、图表、界面截图与文档
 │   ├── diagrams/         用例图×2、系统结构图、模块依赖图、类图、时序图×2、ER 图、流程图
 │   ├── charts/           雷达图、趋势图、得分排名图
@@ -167,7 +167,7 @@ python -m src.main web --port 8080
 | 今日复盘 | `/review` | 优先复盘清单 + 知识卡片 + 最近错题 |
 | 闪卡抽测 | `/quiz` | 网页抽题作答，提交后立即判分并列出遗漏要点 |
 | 知识库 | `/knowledge` | 关键词检索或按分类浏览公式 / 技巧 / 模板 |
-| 数据管理 | `/data` | 导出 MD/CSV、备份、安全还原、查看数据文件位置 |
+| 数据管理 | `/data` | 导出 MD/CSV、备份与安全还原、一键抓取公告、上传 Excel 导入、查看数据文件位置 |
 
 ![仪表盘](docs/screenshots/01-dashboard.png)
 
@@ -263,9 +263,9 @@ python -m pytest tests -q --cov=src --cov-report=term-missing
 python -m flake8 src tests      # 静态检查：PEP 8 + 行宽 100，当前零告警
 ```
 
-当前状态：**389 个用例全部通过，语句覆盖率 92%**
+当前状态：**395 个用例全部通过，语句覆盖率 93%**
 （config / knowledge / planner / quiz / exporter 100%，recorder / reviewer 99%，
-analyzer / models / visualizer / scraper 97%，database / importer 96%，webapp 95%，main 76%）
+analyzer / models / visualizer / scraper 97%，database / importer / webapp 96%，main 76%）
 
 测试不依赖真实网络与真实数据库：数据库使用临时文件或内存库，
 网络请求通过可注入的 `Session` 桩对象替换。
@@ -303,6 +303,8 @@ Excel 汇总表可用 `import` 批量写入（支持"模块 / 总题数 / 错题
 ```bash
 python -m src.main import --file 训练题统计表.xlsx
 ```
+
+也可以在 Web 界面「数据管理」页直接上传同一张表（填好备注后点「上传并导入」），与命令行的结果完全一致。
 
 ## 8. 数据安全说明
 

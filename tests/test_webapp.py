@@ -340,6 +340,101 @@ def test_restore_without_backup_flashes_hint(web_env):
     assert "没有可用的备份文件" in response.get_data(as_text=True)
 
 
+def test_data_page_shows_announcement_and_import_cards(web_env):
+    body = web_env.get("/data").get_data(as_text=True)
+    assert "招考公告抓取" in body
+    assert "Excel 训练统计表导入" in body
+    assert "库中暂无公告" in body
+
+
+def test_scrape_from_web_flashes_summary(web_env, monkeypatch):
+    """用桩替换抓取器：验证摘要提示与断网降级提示都能渲染到页面上。"""
+    from src.scraper import ScrapeResult, SiteResult
+
+    def fake_scrape(db, keywords=None):
+        result = ScrapeResult(
+            sites=[SiteResult(source="测试站", url="http://example.com", success=True, count=1)],
+            announcements=[],
+        )
+        result.used_fallback = True
+        return result
+
+    monkeypatch.setattr("src.webapp.scrape_and_store", fake_scrape)
+    response = web_env.post(
+        "/data/scrape", data={"keywords": "报名, 公告"}, follow_redirects=True
+    )
+    body = response.get_data(as_text=True)
+    assert "抓取完成" in body
+    assert "降级为官方入口链接导航" in body
+
+
+def _build_xlsx(rows, name="训练统计表.xlsx"):
+    """按三行块结构生成一个临时 xlsx，返回文件对象。"""
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    for row in rows:
+        sheet.append(row)
+    buffer = BytesIO()
+    workbook.save(buffer)
+    buffer.seek(0)
+    return buffer, name
+
+
+def test_import_upload_writes_records(web_env):
+    rows = [
+        ["数量关系", None, "行程问题"],
+        ["总题数", None, 20],
+        ["错题数", None, 8],
+        ["科学推理", None, "物理常识"],
+        ["总题数", None, 10],
+        ["错题数", None, 2],
+    ]
+    buffer, name = _build_xlsx(rows)
+    response = web_env.post(
+        "/data/import",
+        data={"file": (buffer, name), "note": "Web 导入"},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    body = response.get_data(as_text=True)
+    assert "导入完成：1 条记录，20 题" in body
+    assert "跳过 1 个考点" in body
+    with Database() as db:
+        assert db.count_records() == 1
+
+
+def test_import_rejects_non_xlsx_file(web_env):
+    from io import BytesIO
+
+    response = web_env.post(
+        "/data/import",
+        data={"file": (BytesIO(b"a,b\n1,2\n"), "记录.csv")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert "只支持 .xlsx" in response.get_data(as_text=True)
+
+
+def test_import_without_file_flashes_hint(web_env):
+    response = web_env.post("/data/import", data={}, follow_redirects=True)
+    assert "请选择要上传" in response.get_data(as_text=True)
+
+
+def test_import_sheet_without_blocks_flashes_error(web_env):
+    buffer, name = _build_xlsx([["随便写点", None, "没有三行块"]])
+    response = web_env.post(
+        "/data/import",
+        data={"file": (buffer, name)},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert "导入失败" in response.get_data(as_text=True)
+
+
 # ---------------------------------------------------------------- 启动函数
 def test_main_starts_server_with_stubbed_run(monkeypatch):
     """用桩替换 Flask.run 与 webbrowser.open，验证启动参数传递与提示输出。"""

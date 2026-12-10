@@ -66,6 +66,65 @@
   {% endif %}
 </div>
 
+<div class="grid cols-2">
+  <div class="card">
+    <h2>招考公告抓取</h2>
+    <p class="muted">
+      抓取国家公务员局 / 广东省人事考试局的公告列表，按关键词标记并自动去重；
+      全部站点失败时自动降级为官方入口链接导航。当前已入库
+      <strong>{{ announcement_total }}</strong> 条公告（不含导航链接）。
+    </p>
+    <form method="post" action="{{ url_for('data_scrape') }}">
+      <div class="form-row">
+        <div class="field">
+          <label>关注关键词（逗号分隔；留空使用默认的报名 / 公告 / 职位表等）</label>
+          <input type="text" name="keywords" placeholder="报名, 公告, 职位表">
+        </div>
+      </div>
+      <button type="submit">立即抓取公告</button>
+    </form>
+
+    {% if announcements %}
+    <h3>最近公告</h3>
+    <ul class="muted">
+      {% for item in announcements %}
+      <li>
+        {% if item.matched_keyword %}<span class="tag">{{ item.matched_keyword }}</span>{% endif %}
+        <a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.title }}</a>
+        <span class="muted">· {{ item.source }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">库中暂无公告，点击上方按钮抓取（断网时会降级为官方入口导航）。</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Excel 训练统计表导入</h2>
+    <p class="muted">
+      表格按「一个模块一个三行块」组织：模块名 / 总题数 / 错题数，考点从第三列开始排列；
+      无法映射到五大模块的块会被跳过，不会中断整张表的导入。
+    </p>
+    <pre>数量关系 |          | 行程问题 | 工程问题
+总题数   |          | 20       | 15
+错题数   |          | 8        | 4</pre>
+    <form method="post" action="{{ url_for('data_import') }}" enctype="multipart/form-data">
+      <div class="form-row">
+        <div class="field">
+          <label>选择 .xlsx 文件</label>
+          <input type="file" name="file" accept=".xlsx" required>
+        </div>
+        <div class="field">
+          <label>备注（写入记录的来源标记，默认「Web 导入」）</label>
+          <input type="text" name="note" placeholder="Web 导入">
+        </div>
+      </div>
+      <button type="submit">上传并导入</button>
+    </form>
+  </div>
+</div>
+
 <div class="card">
   <h2>数据存放位置</h2>
   <p class="mono">{{ db_path }}</p>
