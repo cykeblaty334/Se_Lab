@@ -323,3 +323,14 @@ Python 3.12 · SQLite 3 · requests · BeautifulSoup4 + lxml · Matplotlib · Fl
 ## 10. 开发约定
 
 分支策略、提交信息格式与代码审查要求见 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)。
+
+## 11. 交付物
+
+课程设计交付文档集中放在 [`deliverables/`](deliverables/)：
+
+| 文件 | 说明 |
+| --- | --- |
+| `软件工程实验报告.docx` / `.pdf` | 实验 1–10 完整实验报告（64 页，含设计图、截图与实测输出） |
+| `CEATS 项目说明与演示手册.docx` | 12 章使用手册：源码逐文件详解、复现指南、答辩脚本、15 个预设问答、排错 FAQ |
+| `CEATS 课程设计展示.pptx` / `（2分钟版）.pptx` | 演示用 PPT（10 页完整版 / 5 页精简版） |
+| `CEATS 答辩演示提词卡.docx` | 12 步现场演示命令与讲解词 |
