@@ -47,7 +47,7 @@ from .exporter import (
 )
 from .knowledge import KnowledgeBase, KnowledgeBaseError
 from .models import Announcement
-from .planner import PlanError, PlanService
+from .planner import PlanError, PlanService, next_exam
 from .quiz import QuizService
 from .recorder import RecordError, RecordService, build_feedback
 from .reviewer import ReviewService
@@ -248,7 +248,7 @@ def cmd_plan(args) -> int:
     if action == "set":
         try:
             planner.set_plan(
-                exam_name=getattr(args, "name", "") or config.DEFAULT_EXAM_NAME,
+                exam_name=getattr(args, "name", "") or next_exam()[0],
                 exam_date_raw=args.date,
                 target_raw=args.target,
                 essay_raw=getattr(args, "essay", "") or "",
@@ -528,9 +528,10 @@ def cmd_demo(args) -> int:
                 is_wrong=correct / total < 0.6,
             )
             inserted += 1
+    exam_name, exam_date = next_exam()
     db.set_exam_plan(
-        config.DEFAULT_EXAM_NAME,
-        config.DEFAULT_EXAM_DATE,
+        exam_name,
+        exam_date,
         config.DEFAULT_TARGET_TOTAL,
         config.DEFAULT_ESSAY_SCORE,
     )
@@ -630,13 +631,14 @@ def cmd_menu(args) -> int:
                 _print("设置备考计划（方括号内为默认值，直接回车即采用）：")
                 _print("  考试日期须为 YYYY-MM-DD 且不早于今天；目标总分为 1~200；"
                        "申论预期分须小于目标总分。")
+                default_name, default_date = next_exam()
                 name = _prompt(
                     "考试名称（同名视为同一条计划）",
-                    str(current.get("exam_name") or config.DEFAULT_EXAM_NAME),
+                    str(current.get("exam_name") or default_name),
                 )
                 exam_date = _prompt(
                     "考试日期（YYYY-MM-DD）",
-                    str(current.get("exam_date") or config.DEFAULT_EXAM_DATE),
+                    str(current.get("exam_date") or default_date),
                 )
                 score = _prompt(
                     "目标总分（行测+申论，200 分制）",
@@ -807,7 +809,7 @@ def build_parser() -> argparse.ArgumentParser:
                           help="目标总分（行测 + 申论，200 分制）")
     plan_set.add_argument("--essay", default=str(config.DEFAULT_ESSAY_SCORE),
                           help="申论预期得分")
-    plan_set.add_argument("--name", default=config.DEFAULT_EXAM_NAME, help="考试名称")
+    plan_set.add_argument("--name", default=next_exam()[0], help="考试名称")
 
     quiz_parser = subparsers.add_parser("quiz", help="弱项考点极速抽测闪卡")
     quiz_parser.add_argument("--count", type=int, default=config.QUIZ_DEFAULT_COUNT,

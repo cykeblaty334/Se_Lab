@@ -19,7 +19,7 @@
 
 import re
 from datetime import date
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from . import config
 from .database import Database
@@ -91,6 +91,22 @@ def countdown_phrase(days: int) -> str:
     return f"已过去 {abs(days)} 天"
 
 
+def next_exam(today: Optional[date] = None) -> Tuple[str, str]:
+    """按当前日期推断 "下一场" 国考的名称与笔试日期。
+
+    国考按考试年度命名，笔试在上一年 11 月底举行（如 2028 年度国考在
+    ``2027-11-28`` 笔试）。因此：当年笔试日（11-28）之前取今年场次，
+    11-29 起自动顺延到下一年的场次。
+
+    :return: ``("2028 年国家公务员考试", "2027-11-28")``
+    """
+    base = today or date.today()
+    exam = date(base.year, config.EXAM_MONTH, config.EXAM_DAY)
+    if base > exam:  # 今年这场已经考完（11-29 起）
+        exam = date(base.year + 1, config.EXAM_MONTH, config.EXAM_DAY)
+    return f"{exam.year + 1} 年国家公务员考试", exam.isoformat()
+
+
 def target_ratio(module_name: str, target_total: float) -> float:
     """按公考黄金比例把目标总分折算为某模块的建议正确率（%）。
 
@@ -160,7 +176,7 @@ class PlanService:
 
         :raises PlanError: 考试名称、日期或分数非法。
         """
-        name = (exam_name or "").strip() or config.DEFAULT_EXAM_NAME
+        name = (exam_name or "").strip() or next_exam()[0]
         exam_date = parse_exam_date(exam_date_raw)
         target = parse_score(target_raw, "目标总分")
         essay = (
@@ -241,9 +257,10 @@ class PlanService:
         """生成备考计划文本（倒计时 + 目标拆解表）。"""
         plan = self.current(today)
         if not plan:
+            _, default_date = next_exam(today)
             return [
                 "尚未设置备考计划。",
-                "请执行：python -m src.main plan set --date 2027-11-28 --target 135",
+                f"请执行：python -m src.main plan set --date {default_date} --target 135",
             ]
 
         days = int(plan["days_remaining"])

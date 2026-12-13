@@ -13,6 +13,7 @@ from src.planner import (
     days_remaining,
     decompose_target,
     judge_gap,
+    next_exam,
     parse_exam_date,
     parse_score,
     target_ratio,
@@ -177,7 +178,23 @@ def test_set_plan_uses_default_essay_score(seeded_db):
 
 def test_set_plan_uses_default_name_when_blank(seeded_db):
     plan = PlanService(seeded_db).set_plan("   ", "2027-11-28", "135")
-    assert plan["exam_name"] == config.DEFAULT_EXAM_NAME
+    expected_name, _ = next_exam()
+    assert plan["exam_name"] == expected_name
+
+
+# ------------------------------------------------------------------ 下一场考试推断
+@pytest.mark.parametrize(
+    "today,expected_name,expected_date",
+    [
+        (date(2026, 6, 1), "2027 年国家公务员考试", "2026-11-28"),    # 今年场次未到
+        (date(2026, 11, 28), "2027 年国家公务员考试", "2026-11-28"),  # 考试当天仍算今年
+        (date(2026, 11, 29), "2028 年国家公务员考试", "2027-11-28"),  # 11-29 起顺延下一年
+        (date(2026, 12, 13), "2028 年国家公务员考试", "2027-11-28"),
+        (date(2027, 1, 5), "2028 年国家公务员考试", "2027-11-28"),
+    ],
+)
+def test_next_exam_rolls_to_next_year_after_exam_day(today, expected_name, expected_date):
+    assert next_exam(today) == (expected_name, expected_date)
 
 
 def test_set_plan_overwrites_same_exam_name(seeded_db):

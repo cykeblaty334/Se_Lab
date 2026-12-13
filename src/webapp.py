@@ -47,7 +47,7 @@ from .exporter import (
     restore_database,
 )
 from .knowledge import KnowledgeBase, KnowledgeBaseError
-from .planner import PlanError, PlanService
+from .planner import PlanError, PlanService, next_exam
 from .quiz import QuizQuestion, QuizService
 from .recorder import RecordError, RecordService, build_feedback
 from .reviewer import ReviewService
@@ -263,13 +263,14 @@ def create_app() -> Flask:
             current = service.current()
             rows = service.target_table()
             estimated = service.estimated_xingce_score()
+            default_name, default_date = next_exam()
         return render_template(
             "plan.html",
             plan=current,
             rows=rows,
             estimated=estimated,
-            default_name=config.DEFAULT_EXAM_NAME,
-            default_date=config.DEFAULT_EXAM_DATE,
+            default_name=default_name,
+            default_date=default_date,
             default_target=config.DEFAULT_TARGET_TOTAL,
             default_essay=config.DEFAULT_ESSAY_SCORE,
         )
