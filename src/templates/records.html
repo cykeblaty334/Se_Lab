@@ -5,13 +5,13 @@
 {% block content %}
 <div class="card">
   <h2>
-    共 {{ total }} 条记录，其中错题 {{ wrong_total }} 条
+    共 {{ total }} 条记录，其中错题 {{ wrong_total }} 条 · 当前显示最近 {{ records|length }} 条
     {% if only_wrong %}<span class="tag wrong">当前仅看错题</span>{% endif %}
   </h2>
   <div>
-    <a class="btn ghost small" href="{{ url_for('records', limit=limit) }}">全部记录</a>
-    <a class="btn ghost small" href="{{ url_for('records', limit=limit, wrong=1) }}">只看错题</a>
+    <a class="btn ghost small" href="{{ url_for('records', limit=20) }}">最近 20 条</a>
     <a class="btn ghost small" href="{{ url_for('records', limit=50) }}">最近 50 条</a>
+    <a class="btn ghost small" href="{{ url_for('records', limit=limit, wrong=1) }}">只看错题</a>
   </div>
 </div>
 
